@@ -12,6 +12,13 @@ export const NETWORK_PASSPHRASE =
 export const FRIENDBOT_URL = process.env.EXPO_PUBLIC_FRIENDBOT_URL ?? 'https://friendbot.stellar.org';
 
 /**
+ * The pvp-escrow Soroban contract that backs match wagers. Set via
+ * `EXPO_PUBLIC_PVP_ESCROW_CONTRACT_ID`; required for on-chain reclaim/balance
+ * reads in the match screen.
+ */
+export const PVP_ESCROW_CONTRACT_ID = process.env.EXPO_PUBLIC_PVP_ESCROW_CONTRACT_ID ?? '';
+
+/**
  * The app's wallet is a key on the device (see docs/wallet-spike.md). That is
  * only acceptable for a free testnet token, so every other network is refused.
  */

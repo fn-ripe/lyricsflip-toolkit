@@ -57,6 +57,34 @@ describe('PvpEscrowClient', () => {
     });
   });
 
+  describe('assertIsClaimRefund', () => {
+    it('accepts exactly the claim_refund it would have issued', () => {
+      const tx = envelope((b) => b.addOperation(stakeCall(CONTRACT, 'claim_refund')));
+      expect(() => client.assertIsClaimRefund(tx, potId, player)).not.toThrow();
+    });
+
+    it.each([
+      ['a different contract', () => stakeCall(OTHER_CONTRACT, 'claim_refund')],
+      ['a different function', () => stakeCall()],
+      ['a different pot', () => stakeCall(CONTRACT, 'claim_refund', randomUUID())],
+      ['a different player', () => stakeCall(CONTRACT, 'claim_refund', potId, Keypair.random().publicKey())],
+    ])('rejects %s', (_, op) => {
+      const tx = envelope((b) => b.addOperation(op()));
+      expect(() => client.assertIsClaimRefund(tx, potId, player)).toThrow(InvalidStakeEnvelopeError);
+    });
+
+    it('rejects extra operations riding along', () => {
+      const tx = envelope((b) =>
+        b
+          .addOperation(stakeCall(CONTRACT, 'claim_refund'))
+          .addOperation(
+            Operation.payment({ destination: Keypair.random().publicKey(), asset: Asset.native(), amount: '1' }),
+          ),
+      );
+      expect(() => client.assertIsClaimRefund(tx, potId, player)).toThrow(/exactly one operation/);
+    });
+  });
+
   describe('potIdToScVal', () => {
     it('encodes a UUID as its 16 raw bytes', () => {
       const value = potIdToScVal('00112233-4455-6677-8899-aabbccddeeff');
