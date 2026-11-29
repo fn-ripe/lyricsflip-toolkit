@@ -137,6 +137,35 @@ export class PvpEscrowClient {
     }
   }
 
+  /**
+   * Throws unless `transaction` is exactly one `claim_refund(potId, player)`
+   * call on this contract. Run it on any envelope a client hands back before it
+   * is submitted, so a wallet can't smuggle in a different operation.
+   */
+  assertIsClaimRefund(transaction: Transaction, potId: string, player: string): void {
+    const reject = (reason: string): never => {
+      throw new InvalidStakeEnvelopeError(reason);
+    };
+    const operations = transaction.operations ?? [];
+    if (operations.length !== 1) reject('it must contain exactly one operation');
+    const [operation] = operations;
+    if (operation.type !== 'invokeHostFunction') reject('it is not a contract invocation');
+    const func = (operation as Operation.InvokeHostFunction).func;
+    if (func.type !== 'hostFunctionTypeInvokeContract') {
+      return reject('it is not a contract call');
+    }
+    const call = func.invokeContract;
+    if (Address.fromScAddress(call.contractAddress).toString() !== this.contractId) {
+      reject('it calls a different contract');
+    }
+    if (call.functionName.toString() !== 'claim_refund') reject('it calls a different function');
+    const expected = [potIdToScVal(potId), addressToScVal(player)].map((a) => a.toXDR('base64'));
+    const actual = call.args.map((a: xdr.ScVal) => a.toXDR('base64'));
+    if (actual.length !== expected.length || actual.some((a: string, i: number) => a !== expected[i])) {
+      reject('it is for a different pot or player');
+    }
+  }
+
   /** Reads a pot; `null` if the contract has none for `potId`. */
   async getPot(potId: string): Promise<OnChainPot | null> {
     let raw: Record<string, unknown>;
